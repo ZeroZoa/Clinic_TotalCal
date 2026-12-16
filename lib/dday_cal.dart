@@ -12,6 +12,19 @@ class DDayCalculatorPage extends StatefulWidget {
 }
 
 class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
+  static const _radius = BorderRadius.all(Radius.circular(10));
+  static const _shape = RoundedRectangleBorder(borderRadius: _radius);
+  static const _coefficients = {
+    '2.5단위': 0.08333333333,
+    '3단위': 0.1,
+    '4단위': 0.125,
+    '4.3단위': 0.1428571429,
+    '5단위': 0.1666666666,
+    '6단위': 0.2,
+    '7.5단위': 0.25,
+  };
+  String? _selectedDose;
+
   // 정확한 날짜 계산을 위해 DateTime에서 시/분/초를 제거하고 날짜(자정 00:00:00)만 반환
   DateTime _stripTime(DateTime d) => DateTime(d.year, d.month, d.day);
   // 시작 날짜를 년-월-일만 저장할 변수
@@ -143,9 +156,9 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
                   ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(flex: 4, child: _buildLeftPanel(dDay)),
+                  Expanded(child: _buildLeftPanel(dDay)),
                   const SizedBox(width: 32),
-                  Expanded(flex: 6, child: _buildRightPanel(dDay)),
+                  Expanded(child: _buildRightPanel()),
                 ],
               )
                   : Column(
@@ -155,7 +168,7 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
                   const SizedBox(height: 32),
                   const Divider(),
                   const SizedBox(height: 16),
-                  _buildRightPanel(dDay),
+                  _buildRightPanel(),
                 ],
               ),
             );
@@ -165,8 +178,8 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
     );
   }
 
-  // 왼쪽 패널: 시작일/종료일 입력 + 달력
   Widget _buildLeftPanel(int? dDay) {
+    final dose = _selectedDose;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -184,6 +197,148 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
           },
         ),
         const SizedBox(height: 16),
+        if (dDay == null)
+          Text(
+            _errorMessage ?? '종료일을 선택해주세요',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: _errorMessage == null ? Colors.indigo : Colors.red,
+            ),
+          )
+        else
+          _buildMetric('그날까지', '$dDay', '일', 46, 80),
+        const SizedBox(height: 16),
+        const Text('용량 선택', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0F2F7),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              for (final label in _coefficients.keys)
+                Expanded(child: _buildDoseButton(label, dose == label)),
+            ],
+          ),
+        ),
+        if (dose != null && dDay != null) ...[
+          const SizedBox(height: 16),
+          _buildMetric(
+            '$dose 필요량',
+            (dDay * _coefficients[dose]!).toStringAsFixed(1),
+            '개',
+            36,
+            64,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    shape: _shape,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    minimumSize: const Size(0, 48),
+                  ),
+                  onPressed: () => _copyPrescription(dose, includeOral: false),
+                  child: _copyLabel(Icons.copy, '호르몬만 복사'),
+                ),
+              ),
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    shape: _shape,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    minimumSize: const Size(0, 48),
+                  ),
+                  onPressed: () => _copyPrescription(dose, includeOral: true),
+                  child: _copyLabel(Icons.medication, '먹는 약 포함 복사'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildDoseButton(String label, bool selected) {
+    return Semantics(
+      selected: selected,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          shape: _shape,
+          side: BorderSide.none,
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          minimumSize: const Size(0, 48),
+          backgroundColor: selected ? Colors.indigo.shade800 : Colors.transparent,
+          foregroundColor: selected ? Colors.white : const Color(0xFF505C71),
+          animationDuration: const Duration(milliseconds: 160),
+        ),
+        onPressed: () => setState(() => _selectedDose = label),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label.replaceFirst('단위', ''),
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _copyLabel(IconData icon, String label) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        spacing: 6,
+        children: [Icon(icon, size: 18), Text(label)],
+      ),
+    );
+  }
+
+  Widget _buildMetric(
+    String label,
+    String value,
+    String suffix,
+    double labelSize,
+    double valueSize,
+  ) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text.rich(
+        TextSpan(
+          text: '$label ',
+          children: [
+            TextSpan(
+              text: value,
+              style: TextStyle(
+                fontSize: valueSize,
+                fontWeight: FontWeight.w900,
+                color: Colors.indigo.shade800,
+              ),
+            ),
+            TextSpan(text: suffix),
+          ],
+        ),
+        style: TextStyle(
+          fontSize: labelSize,
+          fontWeight: FontWeight.w600,
+          color: const Color(0xFF74819B),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRightPanel() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         _buildDateInputRow(
           label: '종료일',
           controller: _endCtrl,
@@ -238,7 +393,12 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 36),
+              child: Center(
+                child: Text(label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+            ),
             Row(
               children: [
                 Text(
@@ -253,13 +413,13 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
                   const SizedBox(width: 8),
                   InkWell(
                     onTap: onTodayPressed,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: _radius,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: Colors.indigo.shade50,
                         border: Border.all(color: Colors.indigo.shade200),
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: _radius,
                       ),
                       child: const Text(
                         '오늘',
@@ -282,7 +442,7 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
           decoration: BoxDecoration(
             color: Colors.white,
             border: Border.all(color: isError ? Colors.red : Colors.grey.shade300),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: _radius,
           ),
           child: Row(
             children: [
@@ -310,6 +470,7 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
               ),
               Container(width: 1, height: 24, color: Colors.grey.shade300, margin: const EdgeInsets.symmetric(horizontal: 8)),
               IconButton(
+                style: IconButton.styleFrom(shape: _shape),
                 onPressed: () => _pickDate(isStart: isStart),
                 icon: const Icon(Icons.calendar_month, size: 24, color: Colors.indigo),
                 padding: EdgeInsets.zero,
@@ -322,130 +483,15 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
     );
   }
 
-  Widget _buildRightPanel(int? dDay) {
-    if (dDay == null) {
-      return Center(
-        child: Text(
-          _errorMessage ?? '왼쪽 달력에서\n종료일을 선택해주세요',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 18,
-            color: _errorMessage != null ? Colors.red : Colors.grey,
-            fontWeight: _errorMessage != null ? FontWeight.bold : FontWeight.normal,
-            height: 1.5,
-          ),
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // D-Day 표시부
-        Center(
-          child: Text(
-            'D-Day $dDay',
-            style: const TextStyle(
-              fontSize: 36,
-              fontWeight: FontWeight.w900,
-              color: Colors.indigo,
-            ),
-          ),
-        ),
-
-        _buildUnitContainer('2.5단위', dDay * 0.08333333333, [Colors.amber.shade100, Colors.amber.shade50], 2.5, context),
-        _buildUnitContainer('3단위', dDay * 0.1, [Colors.orange.shade100, Colors.orange.shade50], 3, context),
-        _buildUnitContainer('4단위', dDay * 0.125, [Colors.green.shade100, Colors.green.shade50], 4, context),
-        _buildUnitContainer('4.3단위', dDay * 0.1428571429, [Colors.teal.shade100, Colors.teal.shade50], 4.3, context),
-        _buildUnitContainer('5단위', dDay * 0.1666666666, [Colors.blue.shade100, Colors.blue.shade50], 5, context),
-        _buildUnitContainer('6단위', dDay * 0.2, [Colors.purple.shade100, Colors.purple.shade50], 6, context),
-        _buildUnitContainer('7.5단위', dDay * 0.25, [Colors.pink.shade100, Colors.pink.shade50], 7.5, context),
-      ],
-    );
-  }
-
-  Widget _buildUnitContainer(String label, double value, List<Color> gradientColors, double degree, BuildContext context) {
-    String degreeStr = (degree % 1 == 0) ? degree.toInt().toString() : degree.toString();
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.0),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 왼쪽 큰 복사 버튼
-            Expanded(
-              child: Material(
-                color: Colors.transparent,
-                child: Ink(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: gradientColors,
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () {
-                      Clipboard.setData(ClipboardData(text: 'D C ($degreeStr단위) > 호르몬: 개 처방부탁드려요.(호르몬: 개 보유)'));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('$degreeStr 먹는 약X 클립보드에 복사되었습니다'), behavior: SnackBarBehavior.floating),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            label,
-                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.black87),
-                          ),
-                          Text(
-                            '→  ${value.toStringAsFixed(1)}',
-                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-
-            // 오른쪽 '먹는약' 버튼
-            SizedBox(
-              width: 72,
-              child: ElevatedButton(
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: 'D C ($degreeStr단위) > 호르몬: 개 먹는 약: 알 처방부탁드려요. (호르몬: 개/먹는 약: 알 보유)'));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('$degreeStr 먹는 약O 클립보드에 복사되었습니다'), behavior: SnackBarBehavior.floating),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent.shade200,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  padding: EdgeInsets.zero,
-                ),
-                child: const Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.medication, size: 20),
-                    SizedBox(height: 4),
-                    Text('먹는약', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _copyPrescription(String dose, {required bool includeOral}) async {
+    final text = includeOral
+        ? 'D C ($dose) > 호르몬: 개 먹는 약: 알 처방부탁드려요. (호르몬: 개/먹는 약: 알 보유)'
+        : 'D C ($dose) > 호르몬: 개 처방부탁드려요.(호르몬: 개 보유)';
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    final type = includeOral ? '먹는 약 포함' : '호르몬만';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$dose ($type) 문구를 복사했습니다.')));
   }
 }
