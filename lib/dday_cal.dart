@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 // D-Day계산기 페이지
 // 시작일-종료일을 기준으로 계산
@@ -246,7 +247,7 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
                     minimumSize: const Size(0, 48),
                   ),
                   onPressed: () => _copyPrescription(dose, includeOral: false),
-                  child: _copyLabel(Icons.copy, '호르몬만 복사'),
+                  child: _actionLabel(Icons.copy, '호르몬만 복사'),
                 ),
               ),
               Expanded(
@@ -257,8 +258,19 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
                     minimumSize: const Size(0, 48),
                   ),
                   onPressed: () => _copyPrescription(dose, includeOral: true),
-                  child: _copyLabel(Icons.medication, '먹는 약 포함 복사'),
+                  child: _actionLabel(Icons.medication, '먹는 약 포함 복사'),
                 ),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.red.shade700,
+                  foregroundColor: Colors.white,
+                  shape: _shape,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 48),
+                ),
+                onPressed: _openParkingSite,
+                child: _actionLabel(Icons.directions_car_rounded, '주차등록'),
               ),
             ],
           ),
@@ -292,7 +304,7 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
     );
   }
 
-  Widget _copyLabel(IconData icon, String label) {
+  Widget _actionLabel(IconData icon, String label) {
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Row(
@@ -481,6 +493,19 @@ class _DDayCalculatorPageState extends State<DDayCalculatorPage> {
         ),
       ],
     );
+  }
+
+  Future<void> _openParkingSite() async {
+    final url = Uri.parse('https://bphyosung.parkingweb.kr');
+    try {
+      if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
+    } on PlatformException {
+      // 브라우저 실행 실패 시 아래에서 직접 열 수 있는 주소를 안내합니다.
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('주차 페이지를 열 수 없습니다. $url')));
   }
 
   Future<void> _copyPrescription(String dose, {required bool includeOral}) async {
