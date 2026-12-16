@@ -1,0 +1,32 @@
+name: Windows Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 --branch 3.35.7 https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
+          "$env:RUNNER_TEMP\flutter\bin" >> $env:GITHUB_PATH
+
+      - run: flutter pub get
+      - run: flutter build windows --release --no-pub
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clinic_TotalCal-Windows-x64
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error
