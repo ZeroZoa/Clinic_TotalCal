@@ -37,13 +37,13 @@ class _UsageCalculatorPageState extends State<UsageCalculatorPage> {
   // 용량 매핑 테이블 (dday_cal, total_cal과 동일하게 유지)
   // 처방량 = 일수 × 계수  →  일수 = 갯수 ÷ 계수
   final Map<String, double> _dosageMap = const {
-    '2.5단위': 0.08333333333,
-    '3단위':   0.1,
-    '4단위':   0.125,
-    '4.3단위': 0.1428571429,
-    '5단위':   0.1666666666,
-    '6단위':   0.2,
-    '7.5단위': 0.25,
+    '2.5단위': 1 / 12,
+    '3단위':   1 / 10,
+    '4단위':   1 / 8,
+    '4.3단위': 1 / 7,
+    '5단위':   1 / 6,
+    '6단위':   1 / 5,
+    '7.5단위': 1 / 4,
   };
 
   // 카드 배경 그라디언트 색상 (dday_cal과 동일 순서)
@@ -427,9 +427,9 @@ class _UsageCalculatorPageState extends State<UsageCalculatorPage> {
   // ───────────────────────────────────────────────────
 
   Widget _buildResultCard(String label, double coefficient) {
-    // 사용 가능 일수 = floor(갯수 ÷ 용량계수)
+    // 사용 가능 일수 = floor(갯수 ÷ 용량계수 + 부동소수점 오차 보정)
     // floor 사용 이유: 마지막 날 하루치가 안되면 사용 불가
-    final int days = (_amount! / coefficient).floor();
+    final int days = (_amount! / coefficient + 1e-9).floor();
 
     // 사용 종료일 = 받아간 날짜 + 사용 가능 일수
     final DateTime endDate = _pickupDate.add(Duration(days: days));
